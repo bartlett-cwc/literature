@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CHL 2010: Children's Literature Genre Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;700&family=Inter:wght@300;400;600&display=swap');
+
+        :root {
+            --book-spine: #2c3e50;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f8f9fa;
+            color: #1a202c;
+        }
+
+        .serif-font { font-family: 'Crimson Pro', serif; }
+
+        .genre-card {
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+            perspective: 1000px;
+        }
+
+        .genre-card:hover {
+            transform: translateY(-10px);
+        }
+
+        .glass-morphism {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .book-shelf {
+            border-bottom: 16px solid #5d4037;
+            box-shadow: 0 10px 20px -5px rgba(0,0,0,0.2);
+        }
+
+        .quiz-container {
+            display: none;
+        }
+
+        .active-tab {
+            border-bottom: 3px solid #2c3e50;
+            color: #2c3e50;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <!-- Header Section -->
+    <header class="max-w-6xl mx-auto text-center mb-12">
+        <h1 class="serif-font text-4xl md:text-5xl font-bold text-slate-800 mb-2">Children's Literature Genre Explorer</h1>
+        <p class="text-lg text-slate-600 italic">Professor Bartlett's Interactive Guide to Literary Analysis (CHL 2010)</p>
+        
+        <div class="flex justify-center mt-8 space-x-4 md:space-x-8 border-b border-slate-200">
+            <button onclick="switchMode('explore')" id="btn-explore" class="pb-2 px-2 md:px-4 active-tab uppercase tracking-widest text-xs md:text-sm transition-all">Explore Genres</button>
+            <button onclick="switchMode('challenge')" id="btn-challenge" class="pb-2 px-2 md:px-4 uppercase tracking-widest text-xs md:text-sm text-slate-400 hover:text-slate-600 transition-all">Mastery Challenge</button>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto">
+        
+        <!-- EXPLORATION MODE -->
+        <div id="explore-view">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 book-shelf pb-4" id="genre-grid">
+                <!-- Cards injected via JS -->
+            </div>
+
+            <!-- Detail Modal (Overlay) -->
+            <div id="detail-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center p-4 z-50">
+                <div class="bg-white rounded-xl max-w-2xl w-full p-8 shadow-2xl overflow-y-auto max-h-[90vh] relative">
+                    <button onclick="closeModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-900 text-2xl">&times;</button>
+                    <div id="modal-content"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CHALLENGE MODE -->
+        <div id="challenge-view" class="quiz-container max-w-2xl mx-auto">
+            <div class="glass-morphism p-8 rounded-2xl shadow-xl text-center border border-slate-200">
+                <h2 class="serif-font text-3xl mb-6">Identify the Genre</h2>
+                <div id="quiz-area">
+                    <p id="quiz-text" class="text-xl italic mb-8 bg-white p-6 rounded-lg border-l-4 border-slate-800 shadow-sm"></p>
+                    <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Options via JS -->
+                    </div>
+                </div>
+                <div id="quiz-result" class="mt-8 hidden">
+                    <p id="result-msg" class="text-lg font-semibold"></p>
+                    <button onclick="loadQuestion()" class="mt-4 bg-slate-800 text-white px-8 py-3 rounded-full hover:bg-slate-700 transition font-bold">Next Case Study</button>
+                </div>
+                <div id="score-tracker" class="mt-8 text-sm text-slate-500 pt-4 border-t border-slate-100 flex justify-between items-center">
+                    <span>Scholarship Level: <strong id="rank">Novice</strong></span>
+                    <span>Points: <strong id="current-score">0</strong></span>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        const genres = [
+            {
+                id: 'traditional',
+                title: 'Traditional Literature',
+                subtitle: 'Folktales, Fables, Myths',
+                color: 'bg-amber-100 border-amber-500',
+                description: 'The root of all stories. Oral traditions passed through generations, often featuring recurring motifs and universal truths.',
+                anatomy: ['Flat characters (purely good/evil)', 'Repetitive structures', 'Vague settings ("Once upon a time")', 'Moral or explanatory focus'],
+                criticalQuestion: 'How does the variation in this tale reflect the specific culture of the storyteller?'
+            },
+            {
+                id: 'speculative',
+                title: 'Speculative Fiction',
+                subtitle: 'Fantasy & Sci-Fi',
+                color: 'bg-indigo-100 border-indigo-500',
+                description: 'An umbrella term for stories that ask "What if?". Includes magic, futuristic technology, and worlds that differ from our known reality.',
+                anatomy: ['World-building logic', 'Violations of physical laws', 'Internal consistency', 'Metaphorical social commentary'],
+                criticalQuestion: 'Is the supernatural element a "portal" transition or an "immersed" reality?'
+            },
+            {
+                id: 'realistic',
+                title: 'Contemporary Realistic',
+                subtitle: 'Living in the Now',
+                color: 'bg-emerald-100 border-emerald-500',
+                description: 'Stories that could happen in the real world today. Often focused on the emotional and social development of the child protagonist.',
+                anatomy: ['Relatable settings', 'Psychological depth', 'Contemporary social issues', 'Peer/family dynamics'],
+                criticalQuestion: 'Does this story avoid "didacticism" (preachiness) while addressing social problems?'
+            },
+            {
+                id: 'historical',
+                title: 'Historical Fiction',
+                subtitle: 'Reimagining the Past',
+                color: 'bg-blue-100 border-blue-500',
+                description: 'Fictional stories set in a documented historical period. Requires meticulous research to recreate the "spirit of the times."',
+                anatomy: ['Anachronism avoidance', 'Period-specific dialogue', 'Authentic social constraints', 'Interplay of fact and fiction'],
+                criticalQuestion: 'Does the author represent the past with modern sensibilities or period-accurate values?'
+            },
+            {
+                id: 'graphica',
+                title: 'Graphica',
+                subtitle: 'Comics & Graphic Novels',
+                color: 'bg-orange-100 border-orange-500',
+                description: 'A medium/format that uses a sequence of images and text to tell a story. Not just "for fun"—it requires sophisticated visual literacy.',
+                anatomy: ['Panels and gutters', 'Speech bubbles/captions', 'Visual pacing', 'Synthesis of image and text'],
+                criticalQuestion: 'How does the "gutter" (space between panels) force the reader to participate in the narrative?'
+            },
+            {
+                id: 'nonfiction',
+                title: 'Nonfiction',
+                subtitle: 'Informational Texts',
+                color: 'bg-rose-100 border-rose-500',
+                description: 'Literature focused on factual information about the natural or social world. Evaluated for accuracy, clarity, and design.',
+                anatomy: ['Expository text', 'Visual aids (maps, charts)', 'Indexes/Glossaries', 'Objective tone'],
+                criticalQuestion: 'Is the information presented as absolute truth or as currently supported evidence?'
+            },
+            {
+                id: 'biography',
+                title: 'Biography/Autobio',
+                subtitle: 'Lives of Others',
+                color: 'bg-teal-100 border-teal-500',
+                description: 'Accounts of real peoples lives. Modern children’s biography has moved from "hagiography" (idol-worship) to more complex portrayals.',
+                anatomy: ['Chronological or thematic structure', 'Primary source evidence', 'Author notes on research', 'Character development of real people'],
+                criticalQuestion: 'What parts of the subjects life were emphasized or omitted to fit the target audience?'
+            },
+            {
+                id: 'poetry',
+                title: 'Poetry',
+                subtitle: 'Verse & Lyricism',
+                color: 'bg-violet-100 border-violet-500',
+                description: 'The concentrated use of language, rhythm, and sound to evoke emotion or imagery.',
+                anatomy: ['Stanzas and line breaks', 'Meter and rhyme (or free verse)', 'Figurative language', 'Emphasis on sound'],
+                criticalQuestion: 'How does the visual shape of the poem on the page contribute to its meaning?'
+            }
+        ];
+
+        const quizData = [
+            { text: "A series of interconnected poems written from the perspective of different students in a 5th grade classroom.", answer: "Poetry" },
+            { text: "A book using panels and speech bubbles to explain the historical events of the Civil Rights Movement.", answer: "Graphica" },
+            { text: "The true story of Malala Yousafzai's childhood, written by her, describing her experiences in Pakistan.", answer: "Biography/Autobio" },
+            { text: "A story about a boy living in the year 2300 on a colonized Mars, where oxygen is a luxury.", answer: "Speculative Fiction" },
+            { text: "A modern story about two boys who become friends while playing soccer in a suburb of Seattle.", answer: "Contemporary Realistic" },
+            { text: "A Native American legend explaining how the stars were placed in the sky by a coyote.", answer: "Traditional Literature" },
+            { text: "A 120-page book with photographs and diagrams explaining how the human heart functions.", answer: "Nonfiction" },
+            { text: "A novel set in a Japanese internment camp in California during the 1940s.", answer: "Historical Fiction" }
+        ];
+
+        let currentScore = 0;
+
+        function init() {
+            const grid = document.getElementById('genre-grid');
+            genres.forEach(genre => {
+                const card = document.createElement('div');
+                card.className = `genre-card glass-morphism p-5 rounded-lg border-t-4 ${genre.color} shadow-sm flex flex-col justify-between`;
+                card.onclick = () => showDetail(genre.id);
+                card.innerHTML = `
+                    <div>
+                        <h3 class="serif-font text-xl font-bold leading-tight">${genre.title}</h3>
+                        <p class="text-slate-500 text-xs mb-3">${genre.subtitle}</p>
+                        <p class="text-xs text-slate-600 line-clamp-2">${genre.description}</p>
+                    </div>
+                    <div class="mt-4 text-[10px] font-bold text-slate-400 uppercase tracking-tighter">View Anatomy →</div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function showDetail(id) {
+            const genre = genres.find(g => g.id === id);
+            const content = document.getElementById('modal-content');
+            content.innerHTML = `
+                <h2 class="serif-font text-4xl font-bold text-slate-800 mb-2">${genre.title}</h2>
+                <p class="text-lg text-slate-500 mb-6 italic">${genre.subtitle}</p>
+                
+                <div class="mb-6">
+                    <h4 class="font-bold uppercase text-xs tracking-widest text-slate-400 mb-2">Definition</h4>
+                    <p class="text-slate-700 leading-relaxed">${genre.description}</p>
+                </div>
+
+                <div class="mb-6">
+                    <h4 class="font-bold uppercase text-xs tracking-widest text-slate-400 mb-2">The Literary Anatomy</h4>
+                    <ul class="grid grid-cols-1 md:grid-cols-2 gap-2 text-slate-700">
+                        ${genre.anatomy.map(item => `<li class="flex items-start"><span class="mr-2">•</span>${item}</li>`).join('')}
+                    </ul>
+                </div>
+
+                <div class="bg-slate-50 p-6 rounded-lg border-l-4 border-slate-800">
+                    <h4 class="font-bold text-slate-800 mb-1 text-sm">Scholarly Analysis Prompt</h4>
+                    <p class="italic text-slate-600">"${genre.criticalQuestion}"</p>
+                </div>
+            `;
+            document.getElementById('detail-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('detail-modal').classList.add('hidden');
+        }
+
+        function switchMode(mode) {
+            const explore = document.getElementById('explore-view');
+            const challenge = document.getElementById('challenge-view');
+            const btnE = document.getElementById('btn-explore');
+            const btnC = document.getElementById('btn-challenge');
+
+            if (mode === 'explore') {
+                explore.style.display = 'block';
+                challenge.style.display = 'none';
+                btnE.classList.add('active-tab');
+                btnC.classList.remove('active-tab');
+                btnC.classList.add('text-slate-400');
+            } else {
+                explore.style.display = 'none';
+                challenge.style.display = 'block';
+                btnC.classList.add('active-tab');
+                btnE.classList.remove('active-tab');
+                btnE.classList.add('text-slate-400');
+                loadQuestion();
+            }
+        }
+
+        function loadQuestion() {
+            document.getElementById('quiz-result').classList.add('hidden');
+            document.getElementById('quiz-area').classList.remove('hidden');
+            
+            const question = quizData[Math.floor(Math.random() * quizData.length)];
+            document.getElementById('quiz-text').innerText = `"${question.text}"`;
+            
+            const optionsArea = document.getElementById('quiz-options');
+            optionsArea.innerHTML = '';
+            
+            const genreTitles = genres.map(g => g.title);
+            genreTitles.forEach(title => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left p-3 text-sm rounded-lg border border-slate-200 hover:bg-slate-800 hover:text-white transition duration-200 shadow-sm";
+                btn.innerText = title;
+                btn.onclick = () => checkAnswer(title, question.answer);
+                optionsArea.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selected, actual) {
+            const resultArea = document.getElementById('quiz-result');
+            const msg = document.getElementById('result-msg');
+            const quizArea = document.getElementById('quiz-area');
+            
+            quizArea.classList.add('hidden');
+            resultArea.classList.remove('hidden');
+
+            if (selected === actual) {
+                msg.innerHTML = `<span class="text-emerald-600 block text-2xl">Correct!</span> <span class="text-slate-600 text-base">You correctly identified the markers of ${actual}.</span>`;
+                currentScore += 10;
+            } else {
+                msg.innerHTML = `<span class="text-rose-600 block text-2xl">Incorrect.</span> <span class="text-slate-600 text-base">This belongs in <strong>${actual}</strong>. Analyze the core structure and constraints.</span>`;
+                currentScore = Math.max(0, currentScore - 5);
+            }
+            updateRank();
+        }
+
+        function updateRank() {
+            document.getElementById('current-score').innerText = currentScore;
+            const rankEl = document.getElementById('rank');
+            if (currentScore > 100) rankEl.innerText = "Literary Critic";
+            else if (currentScore > 50) rankEl.innerText = "Advanced Student";
+            else if (currentScore > 20) rankEl.innerText = "Bibliophile";
+            else rankEl.innerText = "Novice";
+        }
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('detail-modal');
+            if (event.target == modal) closeModal();
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
